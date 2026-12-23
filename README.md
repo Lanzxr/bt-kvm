@@ -1,79 +1,84 @@
-# bt-kvm — Windows 蓝牙键鼠切换工具
+# bt-kvm — Windows Bluetooth Keyboard and Mouse Switcher
 
-把 Windows 电脑伪装成标准 **BLE 蓝牙键鼠（HID over GATT）**，通过快捷键一键将电脑的键盘与 5 键鼠标无缝切换给 **Android / iPhone** 控制（投屏办公、手机打字、多设备切换场景）。
+Turn your Windows PC into a standard **BLE Bluetooth keyboard and mouse (HID over GATT)**. Use a keyboard shortcut to switch your PC's keyboard and five-button mouse input to an **Android or iPhone**—useful for screen mirroring, typing on your phone, and switching between multiple devices.
 
-* 无需在手机端安装任何 App，也无需开启 USB 调试 / ADB
-* 仅驻留 Windows 系统托盘，无黑框命令行窗口
-* 支持同时连接多台设备（Android + iPhone），可指定控制目标
-* 内置单实例互斥锁、开机自启开关与滚动日志（2 MB × 5 份）
-
----
-
-## 系统要求
-
-* **操作系统**：Windows 10（19041+）或 Windows 11
-* **硬件要求**：电脑蓝牙适配器支持 **BLE Peripheral（低功耗蓝牙外设角色）**（绝大多数笔记本内置网卡支持）
+* No app is required on your phone, and USB debugging / ADB is not needed.
+* Runs in the Windows system tray without a console window.
+* Supports multiple connected devices (Android and iPhone) and lets you choose the active target.
+* Includes English and Simplified Chinese tray menus; choose a language from the tray menu.
+* Includes single-instance protection, an option to launch at startup, and rotating logs (2 MB × 5 files).
 
 ---
 
-## 快速开始（使用 `.exe`）
+## System requirements
 
-1. **下载并启动**
-   * 下载 `bt-kvm.exe` 放到任意固定文件夹，双击运行（无弹窗，图标会出现在右下角系统托盘）。
-   * 如需开机自动启动，右键托盘图标勾选 **「开机自动启动」**。
-
-2. **首次配对手机（重要：请先启动 `bt-kvm.exe` 再配对/连接！）**
-   * **iPhone / iPad**：打开「设置 → 蓝牙」，找到你的**电脑名称**并点击配对。
-   * **Android（小米/澎湃 OS/华为/OPPO/vivo 等）**：
-     1. 打开「设置 → 蓝牙 → 配对新设备」，找到你的**电脑名称**点击配对。
-     2. 配对后点开电脑右侧的**设置图标**，确认 **「输入设备」** 开关处于开启状态。
-     3. ⚠️ **如果这台安卓手机以前就已经配对过你的电脑**：由于安卓会对已连接的 BLE 设备缓存旧的服务列表（GATT Cache），请在 **`bt-kvm.exe` 运行状态下**，在安卓蓝牙里对电脑**断开重连一次**（若仍未出现，请在安卓取消配对并在 Windows 蓝牙设置里删除该手机后重新配对一次）。
-
-3. **托盘状态说明**
-   * **灰色图标**：未连接手机
-   * **绿色图标**：已连接手机，当前为 **电脑模式**
-   * **蓝色图标**：当前为 **手机模式**（所有键鼠输入转发至手机）
+* **Operating system:** Windows 10 (19041+) or Windows 11
+* **Hardware:** A Bluetooth adapter that supports the **BLE peripheral role** (supported by most built-in laptop adapters)
 
 ---
 
-## 快捷键说明
+## Quick start (using the `.exe`)
 
-| 快捷键 | 功能 |
+1. **Download and launch**
+   * Place `bt-kvm.exe` in a permanent folder and double-click it. It runs without a window; its icon appears in the system tray.
+   * To launch the app at startup, right-click the tray icon and enable **Start with Windows**.
+
+2. **Pair your phone for the first time (important: launch `bt-kvm.exe` before pairing or connecting)**
+   * **iPhone / iPad:** Open **Settings → Bluetooth**, find your **computer's name**, and tap it to pair.
+   * **Android (including Xiaomi, HyperOS, Huawei, OPPO, vivo, and others):**
+     1. Open **Settings → Bluetooth → Pair new device**, then tap your **computer's name**.
+     2. After pairing, open the settings for the computer and make sure **Input device** is enabled.
+     3. ⚠️ **If this Android phone was paired with your computer before:** Android may cache an old service list (GATT cache) for connected BLE devices. With `bt-kvm.exe` running, disconnect and reconnect to the computer from Android's Bluetooth settings. If the HID device still does not appear, unpair the computer on Android, remove the phone in Windows Bluetooth settings, and pair again.
+
+3. **Tray icon status**
+   * **Gray:** No phone connected
+   * **Green:** A phone is connected; input is in **PC mode**
+   * **Blue:** **Phone mode** is active; keyboard and mouse input is forwarded to the phone
+   * Choose **Language / 语言** in the tray menu to switch between English and Simplified Chinese. English is selected at startup.
+
+---
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
 | :--- | :--- |
-| **`Alt + ·`**（Tab 上方波浪号键） | 在 **电脑模式** 与 **手机模式** 之间切换（高音=手机，低音=电脑） |
-| **`Alt + Shift + ·`** | 在多台已连接的蓝牙设备之间循环切换控制目标 |
-| **连按 3 次 `Esc`** | 手机模式下的紧急逃生键，强制切回电脑模式 |
+| **`Alt + \``** (the grave/tilde key above Tab) | Toggle between **PC mode** and **Phone mode** (high beep = phone; low beep = PC) |
+| **`Alt + Shift + \``** | Cycle through connected Bluetooth devices and change the active target |
+| **Press `Esc` 3 times** | Emergency escape in Phone mode; force a switch back to PC mode |
 
-> 注：普通笔记本/外接键盘的 `Fn` 键由硬件固件处理，系统无法捕获，因此切换热键采用 `Alt + ·`。
-
----
-
-## 常见问题
-
-### 1. 连接安卓后没有出现在「选择控制设备」列表里？
-* 请确认是 **先启动 `bt-kvm.exe`，再从安卓端发起连接/重连**。
-* 若此前已配对过，安卓会复用旧蓝牙会话而不会重新扫描 `0x1812`（HID 服务）。在 `bt-kvm.exe` 运行时断开重连（或取消配对后重连），也可右键托盘点击 **「刷新蓝牙广播」**。
-
-### 2. 手游（如《光遇》等）里出现黑色鼠标指针，不能像 PC 版一样直接移动鼠标转视角？
-* 出现黑色指针说明蓝牙鼠标已正常工作。
-* 手游版默认按触屏/手柄设计，未接入手机端 Pointer Lock（`requestPointerCapture` / `GCMouse` 指针锁定），因此系统会把蓝牙鼠标当作普通指针：**需要按住鼠标左键拖动**来模拟手指划动视角（与直接使用实体蓝牙鼠标效果一致）。
-
-### 3. 日志在哪里查看？
-* 右键托盘图标 → **「打开日志目录」**，日志保存在 `bt-kvm.exe` 同级的 `logs\bt-kvm.log`（单文件最大 2 MB，自动轮转保留 5 个备份）。
+> Note: On most laptop and external keyboards, the `Fn` key is handled by the keyboard firmware and cannot be captured by Windows. The mode-switch shortcut therefore uses `Alt + \``.
 
 ---
 
-## 从源码运行与打包
+## FAQ
 
-本项目使用 [`uv`](https://docs.astral.sh/uv/) 管理依赖（Python >= 3.11）：
+### 1. My Android device does not appear in the target device list.
+
+* Make sure `bt-kvm.exe` is **running before** you connect or reconnect from Android.
+* If the phone was paired before, Android may reuse an old Bluetooth session without rescanning for service `0x1812` (HID). While `bt-kvm.exe` is running, disconnect and reconnect the computer (or unpair and pair again). You can also right-click the tray icon and choose **Refresh Bluetooth advertisement**.
+
+### 2. A black mouse pointer appears in a mobile game, and I cannot move the camera by moving the mouse.
+
+* The pointer indicates that the Bluetooth mouse is working.
+* Mobile games are generally designed for touch or controllers and may not support pointer lock (`requestPointerCapture` / `GCMouse`). The phone therefore treats the Bluetooth mouse as a regular pointer. **Hold the left mouse button and drag** to move the camera, just as you would with a physical Bluetooth mouse.
+
+### 3. Where can I find the logs?
+
+Right-click the tray icon and choose **Open log folder**. Logs are saved next to `bt-kvm.exe` at `logs\bt-kvm.log`. Each log file is limited to 2 MB, and up to five rotated backups are kept.
+
+---
+
+## Run from source and build
+
+This project uses [`uv`](https://docs.astral.sh/uv/) to manage dependencies (Python >= 3.11):
 
 ```powershell
-# 安装依赖
+# Install dependencies
 uv sync
 
-# 运行（开发模式）
+# Run in development mode
 .\.venv\Scripts\python.exe -m bt_kvm.main
 
-# 打包为单文件无窗口 exe（输出至 dist\bt-kvm.exe）
-.\.venv\Scripts\pyinstaller.exe --noconfirm --clean --onefile --noconsole --name bt-kvm --collect-all winrt --paths src src\bt_kvm\main.py
+# Build a single-file, windowless executable (output: dist\bt-kvm.exe)
+.\.venv\Scripts\pyinstaller.exe src\bt_kvm\main.py --noconfirm --clean --onefile --noconsole --name bt-kvm --collect-all winrt --paths src
 ```

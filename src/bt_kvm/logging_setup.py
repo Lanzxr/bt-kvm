@@ -59,12 +59,12 @@ def setup_logging() -> Path:
         if issubclass(exc_type, KeyboardInterrupt):
             return
         logging.getLogger("bt_kvm").critical(
-            "未捕获的主线程异常", exc_info=(exc_type, exc_value, exc_tb)
+            "Uncaught exception on the main thread", exc_info=(exc_type, exc_value, exc_tb)
         )
 
     def _thread_excepthook(args: threading.ExceptHookArgs) -> None:
         logging.getLogger("bt_kvm").critical(
-            "未捕获的子线程异常 (%s)",
+            "Uncaught exception on worker thread (%s)",
             args.thread.name if args.thread else "unknown",
             exc_info=(args.exc_type, args.exc_value, args.exc_traceback),
         )

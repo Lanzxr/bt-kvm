@@ -158,7 +158,7 @@ class InputHookManager:
         if not self._kbd_hook or not self._mouse_hook:
             err = ctypes.get_last_error()
             self._cleanup_hooks()
-            self._start_error = OSError(err, f"安装全局键鼠钩子失败 (WinError {err})")
+            self._start_error = OSError(err, f"Failed to install global keyboard/mouse hooks (WinError {err})")
             self._ready.set()
             return
 
