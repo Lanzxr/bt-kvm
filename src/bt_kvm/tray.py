@@ -2,24 +2,59 @@
 
 from __future__ import annotations
 
+import ctypes
 import os
 from pathlib import Path
+import socket
 from typing import Callable
 
 from PIL import Image, ImageDraw
 import pystray
 
+_user32 = ctypes.WinDLL("user32", use_last_error=True)
+_user32.GetKeyboardLayout.argtypes = [ctypes.c_ulong]
+_user32.GetKeyboardLayout.restype = ctypes.c_void_p
+_kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+_kernel32.GetUserDefaultUILanguage.argtypes = []
+_kernel32.GetUserDefaultUILanguage.restype = ctypes.c_ushort
+
+
+def _shortcut_key_label(layout_id: int) -> str:
+    """Return the unshifted key label for the layout's key above Tab."""
+    primary_language_id = layout_id & 0x3FF
+    return "^" if primary_language_id == 0x07 else "`"
+
+
+def _active_shortcut_key_label() -> str:
+    """Detect the current thread's active Windows keyboard layout."""
+    layout = _user32.GetKeyboardLayout(0)
+    if not layout:
+        return "`"
+    return _shortcut_key_label(layout & 0xFFFF)
+
+
+def _language_for_windows_ui_language(language_id: int) -> str:
+    """Choose Chinese for a Chinese Windows UI language, English otherwise."""
+    return "zh" if language_id & 0x3FF == 0x04 else "en"
+
+
+def _active_ui_language() -> str:
+    """Detect the current user's preferred Windows UI language."""
+    return _language_for_windows_ui_language(_kernel32.GetUserDefaultUILanguage())
+
+
 _UI_TEXT = {
     "en": {
         "title_prefix": "Bluetooth keyboard/mouse",
+        "advertising_as": "Advertising as: {name}",
         "phone_mode": "Phone mode",
         "pc_mode": "PC mode",
         "target": "Target: {name}",
         "connected_count": "{count} connected",
         "no_devices": "No devices connected",
         "no_bluetooth_devices": "(No Bluetooth devices connected)",
-        "toggle_mode": "Toggle PC / phone mode (Alt+·)",
-        "select_device": "Select target device (Alt+Shift+·)",
+        "toggle_mode": "Toggle PC / phone mode (Alt + {key})",
+        "select_device": "Select target device (Alt+Shift + {key})",
         "refresh_advertisement": "Refresh Bluetooth advertisement",
         "start_with_windows": "Start with Windows",
         "open_log_folder": "Open log folder",
@@ -30,14 +65,15 @@ _UI_TEXT = {
     },
     "zh": {
         "title_prefix": "蓝牙键鼠",
+        "advertising_as": "广播名称：{name}",
         "phone_mode": "手机模式",
         "pc_mode": "电脑模式",
         "target": "目标：{name}",
         "connected_count": "共{count}台",
         "no_devices": "未连接设备",
         "no_bluetooth_devices": "(暂无已连接蓝牙设备)",
-        "toggle_mode": "切换电脑 / 手机模式 (Alt+·)",
-        "select_device": "选择控制设备 (Alt+Shift+·)",
+        "toggle_mode": "切换电脑 / 手机模式 (Alt + {key})",
+        "select_device": "选择控制设备 (Alt+Shift + {key})",
         "refresh_advertisement": "刷新蓝牙广播",
         "start_with_windows": "开机自动启动",
         "open_log_folder": "打开日志目录",
@@ -83,7 +119,9 @@ class TrayController:
         self._on_toggle_autostart = on_toggle_autostart
         self._on_exit = on_exit
 
-        self._language = "en"
+        self._shortcut_key = _active_shortcut_key_label()
+        self._advertised_name = socket.gethostname()
+        self._language = _active_ui_language()
         self._phone_mode = False
         # [(device_id, name, is_active), ...]
         self._devices: list[tuple[str, str, bool]] = []
@@ -117,7 +155,8 @@ class TrayController:
             )
         else:
             conn_str = self._text("no_devices")
-        return f"{self._text('title_prefix')} | {mode_str} | {conn_str}"[:127]
+        advertising_as = self._text("advertising_as").format(name=self._advertised_name)
+        return f"{self._text('title_prefix')} | {advertising_as} | {mode_str} | {conn_str}"[:127]
 
     def _text(self, key: str) -> str:
         return _UI_TEXT[self._language][key]
@@ -144,9 +183,12 @@ class TrayController:
         return pystray.Menu(
             pystray.MenuItem(lambda item: self._build_title(), None, enabled=False),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem(self._text("toggle_mode"), self._handle_toggle),
             pystray.MenuItem(
-                self._text("select_device"),
+                self._text("toggle_mode").format(key=self._shortcut_key),
+                self._handle_toggle,
+            ),
+            pystray.MenuItem(
+                self._text("select_device").format(key=self._shortcut_key),
                 pystray.Menu(self._build_device_items),
             ),
             pystray.MenuItem(

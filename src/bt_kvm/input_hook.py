@@ -39,6 +39,7 @@ VK_LSHIFT = 0xA0
 VK_RSHIFT = 0xA1
 VK_ESCAPE = 0x1B
 VK_OEM_3 = 0xC0  # ` / ~ / · key
+SCAN_CODE_KEY_ABOVE_TAB = 0x29
 LLKHF_ALTDOWN = 0x20
 LLKHF_INJECTED = 0x10
 LLMHF_INJECTED = 0x01
@@ -212,7 +213,9 @@ class InputHookManager:
         # Hotkeys:
         #   Alt + ·        -> Toggle PC / Phone mode
         #   Alt + Shift + · -> Cycle active Bluetooth target device
-        if vk == VK_OEM_3:
+        # The key above Tab maps to VK_OEM_3 on US layouts, but to other
+        # virtual keys on layouts such as German. Its physical scan code is stable.
+        if vk == VK_OEM_3 or kb.scanCode == SCAN_CODE_KEY_ABOVE_TAB:
             if is_down and alt_down:
                 if not self._tilde_down:
                     self._tilde_down = True

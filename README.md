@@ -5,7 +5,8 @@ Turn your Windows PC into a standard **BLE Bluetooth keyboard and mouse (HID ove
 * No app is required on your phone, and USB debugging / ADB is not needed.
 * Runs in the Windows system tray without a console window.
 * Supports multiple connected devices (Android and iPhone) and lets you choose the active target.
-* Includes English and Simplified Chinese tray menus; choose a language from the tray menu.
+* Includes English and Simplified Chinese tray menus; the startup language follows the Windows display language, and can be changed from the tray menu.
+* Shows the Windows computer name used for BLE discovery in the tray status.
 * Includes single-instance protection, an option to launch at startup, and rotating logs (2 MB × 5 files).
 
 ---
@@ -34,7 +35,8 @@ Turn your Windows PC into a standard **BLE Bluetooth keyboard and mouse (HID ove
    * **Gray:** No phone connected
    * **Green:** A phone is connected; input is in **PC mode**
    * **Blue:** **Phone mode** is active; keyboard and mouse input is forwarded to the phone
-   * Choose **Language / 语言** in the tray menu to switch between English and Simplified Chinese. English is selected at startup.
+   * At startup, the app selects Simplified Chinese if the Windows display language is Chinese; otherwise it selects English. Choose **Language / 语言** in the tray menu to switch languages manually.
+   * The tray status shows **Advertising as** followed by the Windows computer name phones see when discovering the Bluetooth keyboard. To change it, rename the PC in **Settings → System → About**, then restart `bt-kvm.exe`.
 
 ---
 
@@ -42,11 +44,11 @@ Turn your Windows PC into a standard **BLE Bluetooth keyboard and mouse (HID ove
 
 | Shortcut | Action |
 | :--- | :--- |
-| **`Alt + \``** (the grave/tilde key above Tab) | Toggle between **PC mode** and **Phone mode** (high beep = phone; low beep = PC) |
-| **`Alt + Shift + \``** | Cycle through connected Bluetooth devices and change the active target |
+| **`Alt` + the key directly above `Tab`** | Toggle between **PC mode** and **Phone mode** (high beep = phone; low beep = PC) |
+| **`Alt + Shift` + the key directly above `Tab`** | Cycle through connected Bluetooth devices and change the active target |
 | **Press `Esc` 3 times** | Emergency escape in Phone mode; force a switch back to PC mode |
 
-> Note: On most laptop and external keyboards, the `Fn` key is handled by the keyboard firmware and cannot be captured by Windows. The mode-switch shortcut therefore uses `Alt + \``.
+> Note: The tray menu detects the active Windows keyboard layout at startup and shows the corresponding unshifted key label for the key directly above `Tab` (for example, `` ` `` on US layouts and `^` on German layouts). Restart the app after changing keyboard layouts. On most laptop and external keyboards, the `Fn` key is handled by the keyboard firmware and cannot be captured by Windows.
 
 ---
 

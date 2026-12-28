@@ -161,7 +161,10 @@ def main() -> None:
         on_cycle_device=lambda: enqueue("cycle", ""),
     )
     hooks.start()
-    log.info("Global keyboard/mouse hooks installed (toggle: Alt+·, switch device: Alt+Shift+·, emergency exit: 3x Esc)")
+    log.info(
+        "Global keyboard/mouse hooks installed (toggle: Alt+key above Tab, "
+        "switch device: Alt+Shift+key above Tab, emergency exit: 3x Esc)"
+    )
 
     def on_exit() -> None:
         log.info("Exit requested; cleaning up resources...")
