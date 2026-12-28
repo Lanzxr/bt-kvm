@@ -60,9 +60,9 @@ _UI_TEXT = {
         "start_with_windows": "Start with Windows",
         "open_log_folder": "Open log folder",
         "exit": "Exit",
-        "language": "Language",
+        "language": "Language / 语言",
         "english": "English",
-        "chinese": "Chinese (Simplified)",
+        "chinese": "简体中文",
     },
     "zh": {
         "title_prefix": "蓝牙键鼠",
@@ -80,8 +80,8 @@ _UI_TEXT = {
         "start_with_windows": "开机自动启动",
         "open_log_folder": "打开日志目录",
         "exit": "退出",
-        "language": "语言",
-        "english": "英语",
+        "language": "Language / 语言",
+        "english": "English",
         "chinese": "简体中文",
     },
 }
