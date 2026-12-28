@@ -49,8 +49,8 @@ def _to_ibuffer(data: bytes) -> streams.IBuffer:
 
 def _fallback_name(device_id: str) -> str:
     if "-" in device_id:
-        return f"蓝牙设备 ({device_id.rsplit('-', 1)[-1]})"
-    return f"蓝牙设备 ({device_id[-12:]})"
+        return f"Bluetooth device ({device_id.rsplit('-', 1)[-1]})"
+    return f"Bluetooth device ({device_id[-12:]})"
 
 
 @dataclass
@@ -102,7 +102,7 @@ class BleHidServer:
             return
         await self.release_all()
         self._active_device_id = device_id
-        log.info("已切换目标控制设备: %s (%s)", self._devices[device_id].name, device_id)
+        log.info("Switched target device to: %s (%s)", self._devices[device_id].name, device_id)
         self._notify_devices_change()
 
     async def cycle_active_device(self) -> str | None:
@@ -121,15 +121,15 @@ class BleHidServer:
         """Initialize GATT services and start BLE advertising."""
         adapter = await bt.BluetoothAdapter.get_default_async()
         if adapter is None:
-            raise RuntimeError("未检测到蓝牙适配器，请确认电脑蓝牙已开启。")
+            raise RuntimeError("No Bluetooth adapter found. Make sure Bluetooth is enabled.")
         if not adapter.is_low_energy_supported:
-            raise RuntimeError("当前蓝牙适配器不支持低功耗蓝牙 (BLE)。")
+            raise RuntimeError("This Bluetooth adapter does not support Bluetooth Low Energy (BLE).")
         if not adapter.is_peripheral_role_supported:
-            raise RuntimeError("当前蓝牙适配器不支持 BLE 外设广播角色 (Peripheral Role)。")
+            raise RuntimeError("This Bluetooth adapter does not support the BLE peripheral role.")
 
         result = await gatt.GattServiceProvider.create_async(UUID_HID_SERVICE)
         if result.error != bt.BluetoothError.SUCCESS:
-            raise RuntimeError(f"创建 BLE HID 服务 (0x1812) 失败: {result.error}")
+            raise RuntimeError(f"Failed to create BLE HID service (0x1812): {result.error}")
 
         self._hid_provider = result.service_provider
         service = self._hid_provider.service
@@ -266,7 +266,7 @@ class BleHidServer:
         adv_params.is_discoverable = True
         adv_params.is_connectable = True
         self._hid_provider.start_advertising_with_parameters(adv_params)
-        log.info("已重新发起 BLE HID 广播 (0x1812)")
+        log.info("Restarted BLE HID advertising (0x1812)")
 
     async def send_keyboard_report(self, report: bytes) -> None:
         self._last_kbd_report = report
@@ -333,7 +333,7 @@ class BleHidServer:
             self._active_device_id = next(iter(self._devices), None)
             if self._active_device_id:
                 log.info(
-                    "自动选定控制设备: %s (%s)",
+                    "Automatically selected target device: %s (%s)",
                     self._devices[self._active_device_id].name,
                     self._active_device_id,
                 )
@@ -346,7 +346,7 @@ class BleHidServer:
             if le_dev is not None and le_dev.name:
                 return le_dev.name
         except Exception as exc:
-            log.debug("解析设备名称失败 (%s): %s", device_id, exc)
+            log.debug("Failed to resolve device name (%s): %s", device_id, exc)
         return _fallback_name(device_id)
 
     def _on_adv_status_changed(
@@ -354,7 +354,7 @@ class BleHidServer:
         sender: gatt.GattServiceProvider,
         args: gatt.GattServiceProviderAdvertisementStatusChangedEventArgs,
     ) -> None:
-        log.info("BLE 广播状态变更: %s (error=%s)", args.status, args.error)
+        log.info("BLE advertising status changed: %s (error=%s)", args.status, args.error)
 
     def _on_subscribers_changed(
         self,
@@ -409,7 +409,7 @@ class BleHidServer:
                     reader = streams.DataReader.from_buffer(req.value)
                     if reader.unconsumed_buffer_length > 0:
                         self._protocol_mode[0] = reader.read_byte()
-                        log.info("对端设备设置 Protocol Mode = %d", self._protocol_mode[0])
+                        log.info("Peer device set Protocol Mode = %d", self._protocol_mode[0])
                     if req.option == gatt.GattWriteOption.WRITE_WITH_RESPONSE:
                         req.respond()
             finally:

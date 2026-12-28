@@ -2,12 +2,89 @@
 
 from __future__ import annotations
 
+import ctypes
 import os
 from pathlib import Path
+import socket
 from typing import Callable
 
 from PIL import Image, ImageDraw
 import pystray
+
+_user32 = ctypes.WinDLL("user32", use_last_error=True)
+_user32.GetKeyboardLayout.argtypes = [ctypes.c_ulong]
+_user32.GetKeyboardLayout.restype = ctypes.c_void_p
+_kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+_kernel32.GetUserDefaultUILanguage.argtypes = []
+_kernel32.GetUserDefaultUILanguage.restype = ctypes.c_ushort
+
+
+def _shortcut_key_label(layout_id: int) -> str:
+    """Return the unshifted key label for the layout's key above Tab."""
+    primary_language_id = layout_id & 0x3FF
+    return "^" if primary_language_id == 0x07 else "`"
+
+
+def _active_shortcut_key_label() -> str:
+    """Detect the current thread's active Windows keyboard layout."""
+    layout = _user32.GetKeyboardLayout(0)
+    if not layout:
+        return "`"
+    return _shortcut_key_label(layout & 0xFFFF)
+
+
+def _language_for_windows_ui_language(language_id: int) -> str:
+    """Choose Chinese for a Chinese Windows UI language, English otherwise."""
+    return "zh" if language_id & 0x3FF == 0x04 else "en"
+
+
+def _active_ui_language() -> str:
+    """Detect the current user's preferred Windows UI language."""
+    return _language_for_windows_ui_language(_kernel32.GetUserDefaultUILanguage())
+
+
+_UI_TEXT = {
+    "en": {
+        "title_prefix": "Bluetooth keyboard/mouse",
+        "advertising_as": "Advertising as: {name}",
+        "phone_mode": "Phone mode",
+        "pc_mode": "PC mode",
+        "target": "Target: {name}",
+        "connected_count": "{count} connected",
+        "no_devices": "No devices connected",
+        "no_bluetooth_devices": "(No Bluetooth devices connected)",
+        "unknown_device": "Bluetooth device ({id})",
+        "toggle_mode": "Toggle PC / phone mode (Alt + {key})",
+        "select_device": "Select target device (Alt+Shift + {key})",
+        "refresh_advertisement": "Refresh Bluetooth advertisement",
+        "start_with_windows": "Start with Windows",
+        "open_log_folder": "Open log folder",
+        "exit": "Exit",
+        "language": "Language / 语言",
+        "english": "English",
+        "chinese": "简体中文",
+    },
+    "zh": {
+        "title_prefix": "蓝牙键鼠",
+        "advertising_as": "广播名称：{name}",
+        "phone_mode": "手机模式",
+        "pc_mode": "电脑模式",
+        "target": "目标：{name}",
+        "connected_count": "共{count}台",
+        "no_devices": "未连接设备",
+        "no_bluetooth_devices": "(暂无已连接蓝牙设备)",
+        "unknown_device": "蓝牙设备 ({id})",
+        "toggle_mode": "切换电脑 / 手机模式 (Alt + {key})",
+        "select_device": "选择控制设备 (Alt+Shift + {key})",
+        "refresh_advertisement": "刷新蓝牙广播",
+        "start_with_windows": "开机自动启动",
+        "open_log_folder": "打开日志目录",
+        "exit": "退出",
+        "language": "Language / 语言",
+        "english": "English",
+        "chinese": "简体中文",
+    },
+}
 
 
 def _make_icon(fill_color: str, ring_color: str) -> Image.Image:
@@ -44,6 +121,9 @@ class TrayController:
         self._on_toggle_autostart = on_toggle_autostart
         self._on_exit = on_exit
 
+        self._shortcut_key = _active_shortcut_key_label()
+        self._advertised_name = socket.gethostname()
+        self._language = _active_ui_language()
         self._phone_mode = False
         # [(device_id, name, is_active), ...]
         self._devices: list[tuple[str, str, bool]] = []
@@ -64,21 +144,40 @@ class TrayController:
     def _active_device_name(self) -> str | None:
         for _, name, is_active in self._devices:
             if is_active:
-                return name
+                return self._display_device_name(name)
         return None
 
+    def _display_device_name(self, name: str) -> str:
+        prefix = "Bluetooth device ("
+        if name.startswith(prefix) and name.endswith(")"):
+            return self._text("unknown_device").format(id=name[len(prefix):-1])
+        return name
+
     def _build_title(self) -> str:
-        mode_str = "手机模式" if self._phone_mode else "电脑模式"
+        mode_str = self._text("phone_mode" if self._phone_mode else "pc_mode")
         active_name = self._active_device_name()
         if active_name:
-            conn_str = f"目标: {active_name} (共{len(self._devices)}台)"
+            conn_str = (
+                f"{self._text('target').format(name=active_name)} "
+                f"({self._text('connected_count').format(count=len(self._devices))})"
+            )
         else:
-            conn_str = "未连接设备"
-        return f"蓝牙键鼠 | {mode_str} | {conn_str}"[:127]
+            conn_str = self._text("no_devices")
+        advertising_as = self._text("advertising_as").format(name=self._advertised_name)
+        return f"{self._text('title_prefix')} | {advertising_as} | {mode_str} | {conn_str}"[:127]
+
+    def _text(self, key: str) -> str:
+        return _UI_TEXT[self._language][key]
+
+    def _menu_text(self, key: str):
+        return lambda item: self._text(key)
+
+    def _hotkey_menu_text(self, key: str):
+        return lambda item: self._text(key).format(key=self._shortcut_key)
 
     def _build_device_items(self):
         if not self._devices:
-            yield pystray.MenuItem("(暂无已连接蓝牙设备)", None, enabled=False)
+            yield pystray.MenuItem(self._text("no_bluetooth_devices"), None, enabled=False)
             return
         for dev_id, name, is_active in self._devices:
             def _make_handler(target_id: str):
@@ -88,7 +187,7 @@ class TrayController:
                 return lambda item: active
 
             yield pystray.MenuItem(
-                name,
+                lambda item, device_name=name: self._display_device_name(device_name),
                 _make_handler(dev_id),
                 checked=_make_checked(is_active),
                 radio=True,
@@ -98,22 +197,51 @@ class TrayController:
         return pystray.Menu(
             pystray.MenuItem(lambda item: self._build_title(), None, enabled=False),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("切换 电脑 / 手机 (Alt+·)", self._handle_toggle),
             pystray.MenuItem(
-                "选择控制设备 (Alt+Shift+·)",
+                self._hotkey_menu_text("toggle_mode"),
+                self._handle_toggle,
+            ),
+            pystray.MenuItem(
+                self._hotkey_menu_text("select_device"),
                 pystray.Menu(self._build_device_items),
             ),
-            pystray.MenuItem("刷新蓝牙广播", self._handle_refresh_adv),
+            pystray.MenuItem(
+                self._menu_text("refresh_advertisement"), self._handle_refresh_adv
+            ),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(
-                "开机自动启动",
+                self._menu_text("start_with_windows"),
                 self._handle_toggle_autostart,
                 checked=lambda item: self._is_autostart(),
             ),
-            pystray.MenuItem("打开日志目录", self._handle_open_logs),
+            pystray.MenuItem(self._menu_text("open_log_folder"), self._handle_open_logs),
+            pystray.MenuItem(
+                self._menu_text("language"),
+                pystray.Menu(self._build_language_items),
+            ),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("退出", self._handle_exit),
+            pystray.MenuItem(self._menu_text("exit"), self._handle_exit),
         )
+
+    def _build_language_items(self):
+        yield pystray.MenuItem(
+            self._menu_text("english"),
+            lambda icon, item: self._set_language("en"),
+            checked=lambda item: self._language == "en",
+            radio=True,
+        )
+        yield pystray.MenuItem(
+            self._menu_text("chinese"),
+            lambda icon, item: self._set_language("zh"),
+            checked=lambda item: self._language == "zh",
+            radio=True,
+        )
+
+    def _set_language(self, language: str) -> None:
+        if language not in _UI_TEXT:
+            raise ValueError(f"Unsupported language: {language}")
+        self._language = language
+        self._refresh()
 
     def _refresh(self) -> None:
         if self._phone_mode:

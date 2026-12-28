@@ -41,10 +41,10 @@ def main() -> None:
     log_dir = setup_logging()
     mutex = _acquire_single_instance_mutex()
     if mutex is None:
-        log.warning("检测到 bt-kvm 已在运行中，本次启动退出。")
+        log.warning("bt-kvm is already running; exiting this instance.")
         sys.exit(0)
 
-    log.info("bt-kvm 启动中，日志目录: %s", log_dir)
+    log.info("Starting bt-kvm. Log directory: %s", log_dir)
 
     ble_ready = threading.Event()
     ble_error: list[Exception] = []
@@ -56,9 +56,9 @@ def main() -> None:
     def on_devices_change(devices: list[tuple[str, str, bool]]) -> None:
         if devices:
             desc = ", ".join(f"{name}{'*' if active else ''}" for _, name, active in devices)
-            log.info("已连接设备列表更新: [%s]", desc)
+            log.info("Connected device list updated: [%s]", desc)
         else:
-            log.info("当前无已连接蓝牙设备，等待连接...")
+            log.info("No Bluetooth devices connected; waiting for a connection...")
         if tray_holder:
             tray_holder[0].set_devices(devices)
 
@@ -79,7 +79,7 @@ def main() -> None:
                 ble_ready.set()
                 return
 
-            log.info("BLE HID 服务已启动并开始广播 (0x1812)")
+            log.info("BLE HID service started and advertising (0x1812)")
             ble_ready.set()
 
             while not stop_event.is_set():
@@ -109,10 +109,10 @@ def main() -> None:
                     elif kind == "refresh":
                         server.restart_advertising()
                 except Exception as exc:
-                    log.debug("处理蓝牙任务失败 (%s): %s", kind, exc)
+                    log.debug("Failed to process Bluetooth task (%s): %s", kind, exc)
 
             server.stop()
-            log.info("BLE HID 服务已停止")
+            log.info("BLE HID service stopped")
 
         asyncio.run(_runner())
 
@@ -121,11 +121,11 @@ def main() -> None:
     ble_ready.wait(timeout=10.0)
 
     if ble_error:
-        log.error("BLE HID 初始化失败: %s", ble_error[0], exc_info=ble_error[0])
+        log.error("Failed to initialize BLE HID: %s", ble_error[0], exc_info=ble_error[0])
         sys.exit(1)
 
     if not loop_holder or not queue_holder:
-        log.error("BLE 后台线程初始化超时")
+        log.error("Timed out while initializing the BLE background thread")
         sys.exit(1)
 
     loop = loop_holder[0]
@@ -146,10 +146,10 @@ def main() -> None:
     def on_mode_change(phone_mode: bool) -> None:
         if phone_mode:
             _beep_async(880, 50)
-            log.info("切换至 [手机模式]")
+            log.info("Switched to [Phone mode]")
         else:
             _beep_async(440, 50)
-            log.info("切换至 [电脑模式]")
+            log.info("Switched to [PC mode]")
         if tray_holder:
             tray_holder[0].set_phone_mode(phone_mode)
 
@@ -161,15 +161,18 @@ def main() -> None:
         on_cycle_device=lambda: enqueue("cycle", ""),
     )
     hooks.start()
-    log.info("全局键鼠钩子已安装 (切换: Alt+·, 换设备: Alt+Shift+·, 逃生: 3x Esc)")
+    log.info(
+        "Global keyboard/mouse hooks installed (toggle: Alt+key above Tab, "
+        "switch device: Alt+Shift+key above Tab, emergency exit: 3x Esc)"
+    )
 
     def on_exit() -> None:
-        log.info("收到退出指令，正在清理资源...")
+        log.info("Exit requested; cleaning up resources...")
         hooks.stop()
         if stop_event_holder and not loop.is_closed():
             loop.call_soon_threadsafe(stop_event_holder[0].set)
         ble_thread.join(timeout=2.0)
-        log.info("bt-kvm 已退出")
+        log.info("bt-kvm has exited")
 
     tray = TrayController(
         log_dir=log_dir,

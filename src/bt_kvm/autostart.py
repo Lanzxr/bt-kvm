@@ -40,14 +40,14 @@ def set_autostart(enabled: bool) -> bool:
             if enabled:
                 cmd = _launch_command()
                 winreg.SetValueEx(key, APP_NAME, 0, winreg.REG_SZ, cmd)
-                log.info("已开启开机自启: %s", cmd)
+                log.info("Enabled startup launch: %s", cmd)
             else:
                 try:
                     winreg.DeleteValue(key, APP_NAME)
-                    log.info("已关闭开机自启")
+                    log.info("Disabled startup launch")
                 except FileNotFoundError:
                     pass
         return True
     except OSError as exc:
-        log.error("设置开机自启失败: %s", exc)
+        log.error("Failed to update startup setting: %s", exc)
         return False
