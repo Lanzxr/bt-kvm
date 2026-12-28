@@ -53,15 +53,16 @@ _UI_TEXT = {
         "connected_count": "{count} connected",
         "no_devices": "No devices connected",
         "no_bluetooth_devices": "(No Bluetooth devices connected)",
+        "unknown_device": "Bluetooth device ({id})",
         "toggle_mode": "Toggle PC / phone mode (Alt + {key})",
         "select_device": "Select target device (Alt+Shift + {key})",
         "refresh_advertisement": "Refresh Bluetooth advertisement",
         "start_with_windows": "Start with Windows",
         "open_log_folder": "Open log folder",
         "exit": "Exit",
-        "language": "Language / 语言",
+        "language": "Language",
         "english": "English",
-        "chinese": "简体中文",
+        "chinese": "Chinese (Simplified)",
     },
     "zh": {
         "title_prefix": "蓝牙键鼠",
@@ -72,14 +73,15 @@ _UI_TEXT = {
         "connected_count": "共{count}台",
         "no_devices": "未连接设备",
         "no_bluetooth_devices": "(暂无已连接蓝牙设备)",
+        "unknown_device": "蓝牙设备 ({id})",
         "toggle_mode": "切换电脑 / 手机模式 (Alt + {key})",
         "select_device": "选择控制设备 (Alt+Shift + {key})",
         "refresh_advertisement": "刷新蓝牙广播",
         "start_with_windows": "开机自动启动",
         "open_log_folder": "打开日志目录",
         "exit": "退出",
-        "language": "Language / 语言",
-        "english": "English",
+        "language": "语言",
+        "english": "英语",
         "chinese": "简体中文",
     },
 }
@@ -142,8 +144,14 @@ class TrayController:
     def _active_device_name(self) -> str | None:
         for _, name, is_active in self._devices:
             if is_active:
-                return name
+                return self._display_device_name(name)
         return None
+
+    def _display_device_name(self, name: str) -> str:
+        prefix = "Bluetooth device ("
+        if name.startswith(prefix) and name.endswith(")"):
+            return self._text("unknown_device").format(id=name[len(prefix):-1])
+        return name
 
     def _build_title(self) -> str:
         mode_str = self._text("phone_mode" if self._phone_mode else "pc_mode")
@@ -161,6 +169,12 @@ class TrayController:
     def _text(self, key: str) -> str:
         return _UI_TEXT[self._language][key]
 
+    def _menu_text(self, key: str):
+        return lambda item: self._text(key)
+
+    def _hotkey_menu_text(self, key: str):
+        return lambda item: self._text(key).format(key=self._shortcut_key)
+
     def _build_device_items(self):
         if not self._devices:
             yield pystray.MenuItem(self._text("no_bluetooth_devices"), None, enabled=False)
@@ -173,7 +187,7 @@ class TrayController:
                 return lambda item: active
 
             yield pystray.MenuItem(
-                name,
+                lambda item, device_name=name: self._display_device_name(device_name),
                 _make_handler(dev_id),
                 checked=_make_checked(is_active),
                 radio=True,
@@ -184,40 +198,40 @@ class TrayController:
             pystray.MenuItem(lambda item: self._build_title(), None, enabled=False),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(
-                self._text("toggle_mode").format(key=self._shortcut_key),
+                self._hotkey_menu_text("toggle_mode"),
                 self._handle_toggle,
             ),
             pystray.MenuItem(
-                self._text("select_device").format(key=self._shortcut_key),
+                self._hotkey_menu_text("select_device"),
                 pystray.Menu(self._build_device_items),
             ),
             pystray.MenuItem(
-                self._text("refresh_advertisement"), self._handle_refresh_adv
+                self._menu_text("refresh_advertisement"), self._handle_refresh_adv
             ),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(
-                self._text("start_with_windows"),
+                self._menu_text("start_with_windows"),
                 self._handle_toggle_autostart,
                 checked=lambda item: self._is_autostart(),
             ),
-            pystray.MenuItem(self._text("open_log_folder"), self._handle_open_logs),
+            pystray.MenuItem(self._menu_text("open_log_folder"), self._handle_open_logs),
             pystray.MenuItem(
-                self._text("language"),
+                self._menu_text("language"),
                 pystray.Menu(self._build_language_items),
             ),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem(self._text("exit"), self._handle_exit),
+            pystray.MenuItem(self._menu_text("exit"), self._handle_exit),
         )
 
     def _build_language_items(self):
         yield pystray.MenuItem(
-            self._text("english"),
+            self._menu_text("english"),
             lambda icon, item: self._set_language("en"),
             checked=lambda item: self._language == "en",
             radio=True,
         )
         yield pystray.MenuItem(
-            self._text("chinese"),
+            self._menu_text("chinese"),
             lambda icon, item: self._set_language("zh"),
             checked=lambda item: self._language == "zh",
             radio=True,
