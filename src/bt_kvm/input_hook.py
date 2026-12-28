@@ -9,7 +9,7 @@ import time
 from typing import Callable
 
 from bt_kvm.hid_descriptor import build_keyboard_report, build_mouse_report
-from bt_kvm.keymap import VK_TO_HID, VK_TO_MODIFIER
+from bt_kvm.keymap import VK_TO_MODIFIER, hid_usage_for_key
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -41,6 +41,7 @@ VK_ESCAPE = 0x1B
 VK_OEM_3 = 0xC0  # ` / ~ / · key
 SCAN_CODE_KEY_ABOVE_TAB = 0x29
 LLKHF_ALTDOWN = 0x20
+LLKHF_EXTENDED = 0x01
 LLKHF_INJECTED = 0x10
 LLMHF_INJECTED = 0x01
 
@@ -262,8 +263,14 @@ class InputHookManager:
             elif is_up and (self._modifiers & bit):
                 self._modifiers &= ~bit
                 changed = True
-        elif vk in VK_TO_HID:
-            hid = VK_TO_HID[vk]
+        else:
+            hid = hid_usage_for_key(
+                vk,
+                kb.scanCode,
+                bool(kb.flags & LLKHF_EXTENDED),
+            )
+            if hid is None:
+                return 1
             if is_down and hid not in self._pressed_keys:
                 if len(self._pressed_keys) < 6:
                     self._pressed_keys.append(hid)

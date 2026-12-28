@@ -49,6 +49,8 @@ Turn your Windows PC into a standard **BLE Bluetooth keyboard and mouse (HID ove
 | **Press `Esc` 3 times** | Emergency escape in Phone mode; force a switch back to PC mode |
 
 > Note: The tray menu detects the active Windows keyboard layout at startup and shows the corresponding unshifted key label for the key directly above `Tab` (for example, `` ` `` on US layouts and `^` on German layouts). Restart the app after changing keyboard layouts. On most laptop and external keyboards, the `Fn` key is handled by the keyboard firmware and cannot be captured by Windows.
+>
+> Phone mode forwards physical key positions so the phone can interpret them with its own keyboard layout. To type as on your Windows keyboard, set the same layout on the phone (for example, German).
 
 ---
 
